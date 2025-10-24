@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HAI v10.0.1 — Clinical CRO Edition</title>
+<style>
+:root{
+  --bg:#0f1115;--fg:#f7f7fb;--muted:#bfc2cf;--line:#2b2f3a;--card:#161a22;
+  --brand:#c00000;--ok:#21c17a;--warn:#ff9259;--bad:#ff4b4b;--accent:#6aa9ff;
+}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 ui-sans-serif,system-ui,Segoe UI,Roboto,Helvetica,Arial}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);background:#11151d;position:sticky;top:0;z-index:10}
+.brandline{font-weight:700;font-size:12px;color:var(--muted)}
+.logo{height:36px}
+.right{display:flex;gap:6px;justify-content:flex-end;align-items:center}
+.container{max-width:1200px;margin:0 auto;padding:16px}
+.grid{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:980px){.grid{grid-template-columns:repeat(3,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.subtle{color:var(--muted);font-size:12px}
+.tabbar{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap}
+.tab{padding:8px 12px;border-radius:999px;background:#1b202b;border:1px solid var(--line);cursor:pointer}
+.tab.active{background:#232a3a}
+.input,.select,.textarea{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:#121722;color:var(--fg)}
+.textarea{min-height:120px;resize:vertical}
+.btn,.btn-ghost{padding:10px 14px;border-radius:10px;border:1px solid var(--line);cursor:pointer}
+.btn{background:#e9eefc;color:#1b2230;font-weight:700}.btn-ghost{background:#1b202b;color:var(--fg)}
+.table{width:100%;border-collapse:collapse}.table th,.table td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+.badge{display:inline-flex;gap:6px;flex-wrap:wrap}
+.badge span{background:#1b202b;border:1px solid var(--line);padding:4px 8px;border-radius:999px;font-size:12px}
+.section-title{display:flex;justify-content:space-between;align-items:center}
+.camera-wrap{position:relative;border:1px dashed #2b3442;border-radius:12px;overflow:hidden;background:#0b0e14}
+.camera{width:100%;max-height:460px;background:#000;display:block}
+.overlay{position:absolute;inset:0;pointer-events:none}
+footer{border-top:1px solid var(--line);padding:12px;color:var(--muted);text-align:center}
+@media print{@page{size:A4 portrait;margin:14mm}}
+</style>
+</head>
+<body>
+  <header>
+    <div class="brandline">Laboratoire Hibalogique Inc. — <strong>H™</strong> | GCP-Aligned</div>
+    <svg class="logo" viewBox="0 0 200 48" xmlns="http://www.w3.org/2000/svg" aria-label="H">
+      <rect width="200" height="48" rx="10" fill="#c00000"/>
+      <text x="24" y="32" font-family="Arial, Helvetica, sans-serif" font-size="24" fill="#ffffff" font-weight="700">H</text>
+    </svg>
+    <div class="right">
+      <button class="btn-ghost" onclick="toggleLang()"><span id="langLabel">FR</span></button>
+    </div>
+  </header>
+
+  <main class="container" id="app">
+    <div class="tabbar">
+      <div class="tab active" id="tab-admin" onclick="STATE.tab='admin'; render()">Admin</div>
+      <div class="tab" id="tab-session" onclick="STATE.tab='session'; render()">Participant Session</div>
+      <div class="tab" id="tab-analytics" onclick="STATE.tab='analytics'; render()">Analytics</div>
+      <div class="tab" id="tab-audit" onclick="STATE.tab='audit'; render()">Audit Trail</div>
+    </div>
+
+    <!-- ADMIN -->
+    <section id="panel-admin" class="grid">
+      <div class="card">
+        <div class="section-title"><h3>Study Setup</h3><span class="subtle">GCP: Protocol & Batch</span></div>
+        <div class="grid" style="grid-template-columns:1fr 1fr">
+          <div><label class="subtle">Study Name</label><input id="study" class="input"></div>
+          <div><label class="subtle">Protocol Ref</label><input id="protocol" class="input" placeholder="e.g., PROT-2025-01"></div>
+        </div>
+        <div class="grid" style="grid-template-columns:1fr 1fr">
+          <div><label class="subtle">Product</label><input id="product" class="input"></div>
+          <div><label class="subtle">Batch #</label><input id="batch" class="input"></div>
+        </div>
+        <div class="grid" style="grid-template-columns:1fr 1fr">
+          <div><label class="subtle">PI (Investigator)</label><input id="pi" class="input"></div>
+          <div><label class="subtle">Sponsor / Client</label><input id="client" class="input"></div>
+        </div>
+        <div class="tabbar">
+          <button class="btn" onclick="createStudy()">Create Study</button>
+          <button class="btn-ghost" onclick="templateStudy()">Use Template</button>
+          <input type="file" id="importFile" accept="application/json" style="display:none" onchange="importDB(this.files[0])">
+          <button class="btn-ghost" onclick="document.getElementById('importFile').click()">Import DB</button>
+          <button class="btn-ghost" onclick="exportDB()">Export DB</button>
+          <button class="btn-ghost" onclick="exportDBAnonym()">Export Anonymized</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Studies</h3>
+        <table class="table"><thead><tr><th>Study</th><th>Participants</th><th>Visits</th><th>Open</th></tr></thead><tbody id="studiesBody"></tbody></table>
+      </div>
+
+      <div class="card">
+        <h3>Participants</h3>
+        <div class="grid" style="grid-template-columns:1fr 1fr 160px">
+          <input id="pfname" class="input" placeholder="First name">
+          <input id="plname" class="input" placeholder="Last name">
+          <button class="btn" onclick="addParticipant()">Add</button>
+        </div>
+        <p class="subtle">Code rule: first 2 letters (first name) + last 2 letters (last name) + 4-digit sequence starting 0130.</p>
+        <table class="table" style="margin-top:8px"><thead><tr><th>Code</th><th>Name</th><th>Open Session</th></tr></thead><tbody id="partBody"></tbody></table>
+      </div>
+
+      <div class="card">
+        <h3>Informed Consent (v9.1 content)</h3>
+        <p class="subtle">Paste the exact v9.1 ICF text; it will be reused for all sessions. UTF‑8-safe and printable.</p>
+        <textarea id="icfText" class="textarea" placeholder="Paste your v9.1 ICF HTML/text here..."></textarea>
+        <div class="tabbar">
+          <button class="btn" onclick="saveICF()">Save ICF</button>
+          <button class="btn-ghost" onclick="previewICF()">Preview / Print</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PARTICIPANT SESSION -->
+    <section id="panel-session" style="display:none">
+      <div class="grid">
+        <div class="card" style="grid-column:1/-1">
+          <div class="section-title">
+            <h3>Participant Session</h3>
+            <div class="subtle">Study: <span id="sessStudy">—</span> • Code: <span id="sessPart">—</span></div>
+          </div>
+          <div class="badge" id="visitBadge"></div>
+          <div class="tabbar">
+            <button class="btn" onclick="newVisit()">New Visit (Tn)</button>
+            <button class="btn-ghost" onclick="openICF()">Open Consent</button>
+            <button class="btn-ghost" onclick="saveSession()">Save</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Camera</h3>
+          <div class="camera-wrap">
+            <video id="video" class="camera" autoplay playsinline></video>
+            <canvas id="guide" class="overlay"></canvas>
+          </div>
+          <div class="tabbar">
+            <button class="btn" onclick="startCam()">Start</button>
+            <button class="btn-ghost" onclick="stopCam()">Stop</button>
+            <button class="btn-ghost" onclick="snapshot()">Snapshot</button>
+          </div>
+          <div id="gallery" class="badge"></div>
+        </div>
+
+        <div class="card">
+          <h3>Clinical Parameters (0–100)</h3>
+          <div class="grid" style="grid-template-columns:1fr 1fr">
+            <div>
+              <label>Wrinkles</label><input id="m_Wrinkles" type="range" min="0" max="100" value="0" class="input">
+              <label>Nose Pores</label><input id="m_NosePores" type="range" min="0" max="100" value="0" class="input">
+              <label>Comedones</label><input id="m_Comedones" type="range" min="0" max="100" value="0" class="input">
+              <label>Redness</label><input id="m_Redness" type="range" min="0" max="100" value="0" class="input">
+              <label>Dryness</label><input id="m_Dryness" type="range" min="0" max="100" value="0" class="input">
+            </div>
+            <div>
+              <label>Hydration</label><input id="m_Hydration" type="range" min="0" max="100" value="0" class="input">
+              <label>Brightness</label><input id="m_Brightness" type="range" min="0" max="100" value="0" class="input">
+              <label>Skin Roughness</label><input id="m_Roughness" type="range" min="0" max="100" value="0" class="input">
+              <label>Smoothness</label><input id="m_Smoothness" type="range" min="0" max="100" value="0" class="input">
+              <label>Hyperpigmentation</label><input id="m_Hyperpigmentation" type="range" min="0" max="100" value="0" class="input">
+            </div>
+          </div>
+          <div class="tabbar"><button class="btn" onclick="recordMetrics()">Record Visit Metrics</button></div>
+        </div>
+
+        <div class="card">
+          <h3>Charts</h3>
+          <div class="grid" style="grid-template-columns:1fr 1fr">
+            <canvas id="chart1" height="220" class="chart"></canvas>
+            <canvas id="chart2" height="220" class="chart"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Compliance Checklist (per visit)</h3>
+          <table class="table">
+            <thead><tr><th style="width:160px">Item</th><th>Value</th><th>Notes</th></tr></thead>
+            <tbody id="complianceRows"></tbody>
+          </table>
+          <p class="subtle">ICF preview/print is locked until <b>Consent documented</b> is checked.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ANALYTICS -->
+    <section id="panel-analytics" style="display:none">
+      <div class="grid">
+        <div class="card">
+          <h3>Improvement Between Timepoints</h3>
+          <div class="tabbar" style="flex-wrap:wrap">
+            <label class="subtle">Participant</label><select id="anPart" class="select"></select>
+            <label class="subtle">Timepoint A</label><select id="anA" class="select"></select>
+            <label class="subtle">Timepoint B</label><select id="anB" class="select"></select>
+            <button class="btn" onclick="computeImprovement()">Compute</button>
+            <button class="btn-ghost" onclick="exportImprovementCSV()">CSV</button>
+            <button class="btn-ghost" onclick="exportImprovementPDF()">PDF</button>
+          </div>
+          <canvas id="impChart" height="240" class="chart"></canvas>
+          <div id="impText" class="subtle"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AUDIT TRAIL -->
+    <section id="panel-audit" style="display:none">
+      <div class="grid">
+        <div class="card">
+          <h3>Audit Trail (GCP)</h3>
+          <p class="subtle">Automatic log of actions with timestamps, study/participant context, and role.</p>
+          <table class="table">
+            <thead><tr><th>Time</th><th>Event</th><th>Study</th><th>Participant</th><th>Details</th></tr></thead>
+            <tbody id="auditBody"></tbody>
+          </table>
+          <div class="tabbar">
+            <button class="btn-ghost" onclick="exportAuditCSV()">Export CSV</button>
+            <button class="btn-ghost" onclick="exportAuditPDF()">Export PDF</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ICF Modal (v9.1 text) -->
+    <div id="icfModal" style="display:none;position:fixed;inset:10% 10%;z-index:50" class="card">
+      <div class="section-title">
+        <h3>Informed Consent (v9.1)</h3>
+        <button class="btn-ghost" onclick="closeICF()">Close</button>
+      </div>
+      <div id="icfContent" class="textarea" style="white-space:pre-wrap;background:#0e1320"></div>
+      <div class="tabbar">
+        <button class="btn" onclick="printICF()">Print / Save as PDF</button>
+      </div>
+    </div>
+  </main>
+
+  <footer>© Laboratoire Hibalogique Inc. — H™ | GCP-Aligned</footer>
+
+<script>
+// ===== State & DB =====
+const DBKEY='hai_v10_cro_db';
+const STATE={tab:'admin',studyId:null,currentPart:null,visitIdx:null,stream:null,lang:'en'};
+const PARAMS=['Wrinkles','NosePores','Comedones','Redness','Dryness','Hydration','Brightness','Roughness','Smoothness','Hyperpigmentation'];
+// Compliance schema: type can be 'check' | 'text'; required indicates mandatory
+const COMPL=[
+  {label:'Consent documented (v9.1 text)',key:'consent',type:'check',required:true},
+  {label:'Camera calibrated / lighting acceptable',key:'lighting',type:'check',required:false},
+  {label:'Device model',key:'device',type:'text',required:true,placeholder:'e.g., iPad Pro 12.9 (2022)'},
+  {label:'Operator initials',key:'operator',type:'text',required:true,placeholder:'e.g., AR'},
+  {label:'Participant preparation followed (no makeup/clean skin)',key:'prep',type:'check',required:false},
+  {label:'Protocol deviations (if any) recorded',key:'deviation',type:'text',required:false,placeholder:'None'}
+];
+
+function el(id){return document.getElementById(id);}
+function readDB(){try{return JSON.parse(localStorage.getItem(DBKEY))||{studies:[],seq:130,audit:[],icf:''};}catch{return {studies:[],seq:130,audit:[],icf:''};}}
+function writeDB(db){localStorage.setItem(DBKEY,JSON.stringify(db));}
+function logAudit(evt, details=''){ const db=readDB(); const s=db.studies.find(x=>x.id===STATE.studyId); const part = (s||{}).participants?.find(p=>p.code===STATE.currentPart); db.audit.unshift({t:new Date().toISOString(),evt,study:s? s.name:'—',part:part?part.code:'—',details}); writeDB(db); renderAudit(); }
+function toggleLang(){ STATE.lang=(STATE.lang==='en'?'fr':'en'); el('langLabel').textContent=(STATE.lang==='en'?'FR':'EN'); }
+
+// ===== Admin =====
+function templateStudy(){ el('study').value='Anti-aging Facial Study'; el('protocol').value='PROT-2025-01'; el('product').value='Serum X'; el('batch').value='B-042'; el('pi').value='Dr. A. Researcher'; el('client').value='ACME Derm'; }
+function createStudy(){
+  const db=readDB();
+  const study={id:cryptoRandom(),name:el('study').value.trim()||'Untitled Study',protocol:el('protocol').value.trim(),product:el('product').value.trim(),batch:el('batch').value.trim(),pi:el('pi').value.trim(),client:el('client').value.trim(),participants:[],visits:[],scores:{}};
+  db.studies.push(study); writeDB(db); STATE.studyId=study.id; logAudit('Create Study', study.name); render();
+}
+function cryptoRandom(){ return Math.random().toString(36).slice(2,9); }
+function genCode(fn,ln){ const db=readDB(); const seq=db.seq||130; const code=(fn.slice(0,2)+ln.slice(-2)).toLowerCase()+String(seq).padStart(4,'0'); db.seq=seq+1; writeDB(db); return code; }
+function addParticipant(){
+  const db=readDB(); const s=db.studies.find(x=>x.id===STATE.studyId); if(!s){ alert('Create/select a study first'); return; }
+  const fn=el('pfname').value.trim(); const ln=el('plname').value.trim(); if(!fn||!ln){ alert('Enter first & last'); return; }
+  const code=genCode(fn,ln); s.participants.push({code,name:fn+' '+ln,fn,ln}); writeDB(db); logAudit('Add Participant', code+' — '+fn+' '+ln); render();
+}
+function openSession(code){ STATE.currentPart=code; STATE.tab='session'; render(); }
+
+function saveICF(){ const db=readDB(); db.icf = el('icfText').value || db.icf; writeDB(db); logAudit('Save ICF (v9.1 text)'); alert('ICF saved.'); }
+function previewICF(){
+  // Gate: require consent checkbox for current visit
+  if(!isConsentChecked()){ alert('ICF preview is locked until "Consent documented" is checked for the current visit.'); return; }
+  const db=readDB(); const txt=db.icf || 'Paste your v9.1 ICF text here.'; const c=el('icfContent'); c.textContent=txt; el('icfModal').style.display='block'; logAudit('Preview ICF');
+}
+function openICF(){ previewICF(); }
+function closeICF(){ el('icfModal').style.display='none'; }
+function printICF(){
+  const db=readDB(); const txt=db.icf || 'Paste your v9.1 ICF text here.';
+  const html='<!doctype html><meta charset="utf-8"><title>ICF</title><style>@media print{@page{size:A4 portrait;margin:14mm}}body{font-family:Arial,Helvetica,sans-serif;padding:12px;white-space:pre-wrap}</style><h1>Informed Consent (v9.1)</h1><pre>'+escapeHtml(txt)+'</pre>';
+  const w=window.open('','_blank'); w.document.write(html); w.document.close(); w.focus(); w.print(); logAudit('Print ICF');
+}
+function escapeHtml(s){ return s.replace(/[&<>]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+
+// ===== Studies, Participants render =====
+function render(){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  ['admin','session','analytics','audit'].forEach(p=>{ const sec=el('panel-'+p); if(sec) sec.style.display='none'; });
+  el('tab-'+STATE.tab).classList.add('active'); el('panel-'+STATE.tab).style.display='block';
+  const db=readDB(); const s=db.studies.find(x=>x.id===STATE.studyId)||null;
+
+  // Studies list
+  const tbody=el('studiesBody'); if(tbody){ tbody.innerHTML=''; (db.studies||[]).forEach(st=>{ const visits=countVisits(st); const tr=document.createElement('tr'); tr.innerHTML=`<td>${st.name}</td><td>${st.participants.length}</td><td>${visits}</td><td><button class="btn-ghost" onclick="STATE.studyId='${st.id}'; render()">Open</button></td>`; tbody.appendChild(tr); }); }
+
+  // Participants table
+  const partBody=el('partBody'); if(partBody){ partBody.innerHTML=''; if(s){ s.participants.forEach(p=>{ const tr=document.createElement('tr'); tr.innerHTML=`<td>${p.code}</td><td>${p.name||''}</td><td><button class="btn-ghost" onclick="openSession('${p.code}')">Open Session</button></td>`; partBody.appendChild(tr); }); } }
+
+  // Session header
+  el('sessStudy').textContent = s? s.name:'—';
+  el('sessPart').textContent = STATE.currentPart||'—';
+  renderVisitBadges();
+  renderComplianceRows();
+  renderAnalyticsSelectors();
+  renderAudit();
+}
+
+// ===== Visits & Compliance =====
+function countVisits(study){ const scores=study.scores||{}; return Object.values(scores).reduce((a,arr)=>a+(arr?arr.length:0),0); }
+function newVisit(){ const db=readDB(); const s=db.studies.find(x=>x.id===STATE.studyId); if(!s||!STATE.currentPart){ alert('Select a study & participant'); return; } (s.scores[STATE.currentPart]=s.scores[STATE.currentPart]||[]).push({t:Date.now(),m:{},c:{}}); writeDB(db); logAudit('New Visit', 'T'+(s.scores[STATE.currentPart].length)); renderVisitBadges(); }
+function renderVisitBadges(){ const db=readDB(); const s=db.studies.find(x=>x.id===STATE.studyId); const code=STATE.currentPart; const wrap=el('visitBadge'); if(!wrap){return;} wrap.innerHTML=''; if(!s||!code){ return; } (s.scores[code]||[]).forEach((v,i)=>{ const span=document.createElement('span'); span.className='badge'; span.innerHTML=`<span style="cursor:pointer" onclick="selectVisit(${i})">T${i+1} — ${new Date(v.t).toLocaleString()}</span>`; wrap.appendChild(span); }); }
+function selectVisit(i){ STATE.visitIdx=i; logAudit('Select Visit','T'+(i+1)); loadComplianceIntoUI(); drawCharts(); }
+
+function renderComplianceRows(){ const tbody=el('complianceRows'); if(!tbody) return; tbody.innerHTML=''; COMPL.forEach((row,idx)=>{ const id='comp_'+row.key; let inputCell=''; if(row.type==='check'){ inputCell=`<input type="checkbox" id="${id}" ${row.required?'data-required="1"':''} onchange="saveCompliance('${row.key}', this.checked)">`; } else { inputCell=`<input class="input" id="${id}" placeholder="${row.placeholder||''}" ${row.required?'data-required="1"':''} onblur="saveCompliance('${row.key}', this.value)">`; } const noteId=id+'_note'; const tr=document.createElement('tr'); tr.innerHTML=`<td>${row.label}${row.required?' <span class="subtle">(required)</span>':''}</td><td>${inputCell}</td><td><input class="input" id="${noteId}" placeholder="notes (optional)" onblur="saveComplianceNote('${row.key}', this.value)"></td>`; tbody.appendChild(tr); }); loadComplianceIntoUI(); }
+function saveCompliance(key,val){ const db=readDB(); const s=db.studies.find(x=>x.id===STATE.studyId); if(!s||STATE.currentPart==null||STATE.visitIdx==null){ return; } const code=STATE.currentPart; const v=s.scores[code][STATE.visitIdx]; v.c=v.c||{}; v.c[key]=v.c[key]||{}; if(typeof val==='boolean'){ v.c[key].ok=val; } else { v.c[key].val=val; } writeDB(db); if(key==='consent'){ logAudit('Compliance – Consent documented', val?'OK':'Not OK'); } }
+function saveComplianceNote(key,val){ const db=readDB(); const s=db.studies.find(x=>x.id===STATE.studyId); if(!s||STATE.currentPart==null||STATE.visitIdx==null){ return; } const code=STATE.currentPart; const v=s.scores[code][STATE.visitIdx]; v.c=v.c||{}; v.c[key]=v.c[key]||{}; v.c[key].note=val; writeDB(db); }
+function loadComplianceIntoUI(){ const db=readDB(); const s=db.studies.find(x=>x.id===STATE.studyId); const code=STATE.currentPart; if(!s||code==null||STATE.visitIdx==null){ return; } const v=(s.scores[code]||[])[STATE.visitIdx]||{}; const comp=v.c||{}; COMPL.forEach(row=>{ const base='comp_'+row.key; const input=el(base); const note=el(base+'_note'); const rec=comp[row.key]||{}; if(!input) return; if(row.type==='check'){ input.checked=!!rec.ok; } else { input.value=rec.val||''; } if(note) note.value=rec.note||''; }); }
+
+function isConsentChecked(){ const db=readDB(); const s=db.studies.find(x=>x.id===STATE.studyId); const code=STATE.currentPart; if(!s||code==null||STATE.visitIdx==null){ return false; } const v=(s.scores[code]||[])[STATE.visitIdx]||{}; return !!(v.c && v.c.consent && v.c.consent.ok); }
+
+// ===== Camera & Snapshots =====
+async function startCam(){ try{ STATE.stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}, audio:false}); const v=el('video'); v.srcObject=STATE.stream; v.onloadedmetadata=drawGuide; logAudit('Start Camera'); }catch(e){ alert('Camera error: '+e.message); }}
+function stopCam(){ try{ STATE.stream && STATE.stream.getTracks().forEach(t=>t.stop()); }catch{} el('video').srcObject=null; logAudit('Stop Camera'); }
+function drawGuide(){ const v=el('video'); const g=el('guide'); const W=g.width=v.clientWidth||v.videoWidth||640; const H=g.height=v.clientHeight||v.videoHeight||360; const ctx=g.getContext('2d'); ctx.clearRect(0,0,W,H); ctx.strokeStyle='rgba(255,255,255,.65)'; ctx.setLineDash([10,6]); const cx=W/2; ctx.beginPath(); ctx.moveTo(cx,H*0.1); ctx.lineTo(cx,H*0.9); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.ellipse(W/2, H/2, W*0.28, H*0.42, 0, 0, Math.PI*2); ctx.lineWidth=2; ctx.stroke(); }
+window.addEventListener('resize', ()=>{ if(el('video').srcObject) drawGuide(); });
+function snapshot(){ const v=el('video'); if(!v.videoWidth){ alert('Start camera first'); return; } const w=v.videoWidth,h=v.videoHeight; const c=document.createElement('canvas'); c.width=w; c.height=h; const ctx=c.getContext('2d'); ctx.drawImage(v,0,0); const url=c.toDataURL('image/jpeg',.95); const a=document.createElement('a'); a.href=url; a.download='photo_'+Date.now()+'.jpg'; a.textContent='Snapshot '+new Date().toLocaleTimeString(); a.className='btn-ghost'; el('gallery').prepend(a); logAudit('Snapshot'); }
+
+// ===== Metrics per visit =====
+function getVisitMetrics(){ const obj={}; PARAMS.forEach(k=>{ const elx=document.getElementById('m_'+k); obj[k]=parseInt(elx?.value||'0',10); }); return obj; }
+function recordMetrics(){
+  const db=readDB(); const s=db.studies.find(x=>x.id===STATE.studyId); if(!s||!STATE.currentPart){ alert('Select study & participant'); return; }
+  if(STATE.visitIdx==null){ alert('Create/select a visit'); return; }
+  // Validate required compliance fields before recording
+  if(!validateRequiredCompliance()){ return; }
+  const code=STATE.currentPart; const v=s.scores[code][STATE.visitIdx]; v.m = getVisitMetrics(); writeDB(db); logAudit('Record Metrics', 'T'+(STATE.visitIdx+1)); drawCharts(); alert('Recorded.'); }
+function saveSession(){ if(!validateRequiredCompliance()){ return; } logAudit('Save Session'); alert('Session saved.'); }
+function validateRequiredCompliance(){
+  const missing=[];
+  COMPL.forEach(row=>{
+    if(!row.required) return;
+    const input=el('comp_'+row.key);
+    if(row.type==='check'){ if(!input.checked) missing.push(row.label); }
+    else { if(!input.value.trim()) missing.push(row.label); }
+  });
+  if(missing.length){ alert('Complete required compliance items:\n- '+missing.join('\n- ')); return false; }
+  return true;
+}
+
+// ===== Charts =====
+function colorBand(v){ if(v<20)return '#21c17a'; if(v<40)return '#a3d869'; if(v<60)return '#ffd36b'; if(v<80)return '#ff9259'; return '#ff4b4b'; }
+function drawCharts(){
+  const c1=el('chart1'), c2=el('chart2'); const db=readDB(); const s=db.studies.find(x=>x.id===STATE.studyId); const code=STATE.currentPart;
+  if(!c1||!s||!code||STATE.visitIdx==null){ return; }
+  const v=(s.scores[code]||[])[STATE.visitIdx]; const m=v?.m||{};
+  drawBarChart(c1, Object.keys(m), Object.values(m));
+  // Average trend across visits
+  const arr=(s.scores[code]||[]).map(vv=> avg(Object.values(vv.m||{})));
+  drawLineChart(c2, arr);
+}
+function drawBarChart(canvas, labels, values){ const ctx=canvas.getContext('2d'); const W=canvas.width=canvas.clientWidth||560; const H=canvas.height; ctx.clearRect(0,0,W,H); ctx.strokeStyle='#333'; ctx.strokeRect(40,20,W-60,H-50); const step=(W-60)/Math.max(1,labels.length); const bw=step*0.6; const base=H-40; labels.forEach((lab,i)=>{ const v=values[i]||0; const h=(H-60)*(v/100); ctx.fillStyle=colorBand(v); const x=50+i*step; ctx.fillRect(x, base-h, bw, h); ctx.fillStyle='#cfd3e6'; ctx.fillText(lab.slice(0,12), x, H-20); }); }
+function drawLineChart(canvas, series){ const ctx=canvas.getContext('2d'); const W=canvas.width=canvas.clientWidth||560; const H=canvas.height; ctx.clearRect(0,0,W,H); ctx.strokeStyle='#333'; ctx.strokeRect(40,20,W-60,H-50); if(!series.length) return; const step=(W-60)/Math.max(1,series.length-1); const max=100; ctx.beginPath(); ctx.strokeStyle='#6aa9ff'; ctx.lineWidth=2; series.forEach((v,i)=>{ const x=50+i*step; const y=H-40-(H-60)*(v/max); if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); }); ctx.stroke(); }
+
+function avg(arr){ if(!arr.length) return 0; return arr.reduce((a,b)=>a+b,0)/arr.length; }
+
+// ===== Analytics: Improvement =====
+function renderAnalyticsSelectors(){
+  const db=readDB(); const s=db.studies.find(x=>x.id===STATE.studyId); const partSel=el('anPart'), aSel=el('anA'), bSel=el('anB'); if(!partSel||!s){ return; }
+  partSel.innerHTML=''; (s.participants||[]).forEach(p=>{ const opt=document.createElement('option'); opt.value=p.code; opt.textContent=p.code+' — '+(p.name||''); partSel.appendChild(opt); });
+  partSel.onchange=()=>{ fillTimepoints(partSel.value); };
+  if(s.participants.length){ partSel.value=s.participants[0].code; fillTimepoints(partSel.value); }
+}
+function fillTimepoints(code){ const db=readDB(); const s=db.studies.find(x=>x.id===STATE.studyId); const aSel=el('anA'), bSel=el('anB'); aSel.innerHTML=''; bSel.innerHTML=''; const arr=(s.scores[code]||[]); arr.forEach((row,idx)=>{ const label='T'+(idx+1)+' — '+new Date(row.t).toLocaleString(); const o1=document.createElement('option'); o1.value=idx; o1.textContent=label; aSel.appendChild(o1); const o2=document.createElement('option'); o2.value=idx; o2.textContent=label; bSel.appendChild(o2); }); if(arr.length>=2){ aSel.value='0'; bSel.value=String(arr.length-1); } }
+function computeImprovement(){
+  const db=readDB(); const s=db.studies.find(x=>x.id===STATE.studyId); const code=el('anPart').value; const A=parseInt(el('anA').value||'0',10), B=parseInt(el('anB').value||'0',10); const arr=(s.scores[code]||[]); if(!arr.length||A===B){ alert('Choose two different timepoints'); return; }
+  const ms=arr[A].m||{}, ns=arr[B].m||{}; const keys=Object.keys(ms); const vals=keys.map(k=> Math.max(-100, Math.min(100, ((ms[k]- (ns[k]||0))/Math.max(1,ms[k]))*100 )) );
+  const canvas=el('impChart'); const ctx=canvas.getContext('2d'); const W=canvas.width=canvas.clientWidth||560; const H=canvas.height; ctx.clearRect(0,0,W,H); ctx.strokeStyle='#333'; ctx.strokeRect(40,20,W-60,H-50); const zeroX=W/2; ctx.strokeStyle='#555'; ctx.beginPath(); ctx.moveTo(zeroX,20); ctx.lineTo(zeroX,H-30); ctx.stroke(); const step=(W-60)/Math.max(1,keys.length); const bw=step*0.6; const base=H-40; const scale=(H-60)/200;
+  keys.forEach((lab,i)=>{ const v=vals[i]; const x=50+i*step; const h=v*scale; ctx.fillStyle = v>=0 ? '#21c17a' : '#ff4b4b'; if(v>=0){ ctx.fillRect(x, base-h, bw, h); } else { ctx.fillRect(x, base, bw, -h); } ctx.fillStyle='#cfd3e6'; ctx.fillText(lab.slice(0,10)+' '+(v>=0?'+':'')+v.toFixed(0)+'%', x, H-20); });
+  el('impText').innerHTML = 'Between T'+(A+1)+' and T'+(B+1)+', overall average change is <b>'+Math.round(avg(vals))+'%</b>.';
+}
+function exportImprovementCSV(){
+  const db=readDB(); const s=db.studies.find(x=>x.id===STATE.studyId); const code=el('anPart').value; const A=parseInt(el('anA').value||'0',10), B=parseInt(el('anB').value||'0',10); const arr=(s.scores[code]||[]); if(!arr.length||A===B){ alert('Compute first'); return; }
+  const ms=arr[A].m||{}, ns=arr[B].m||{}; const rows=[['Participant','Metric','T'+(A+1),'T'+(B+1),'% Change']];
+  Object.keys(ms).forEach(k=>{ const v=Math.max(-100, Math.min(100, ((ms[k]- (ns[k]||0))/Math.max(1,ms[k]))*100 )); rows.push([code,k,ms[k],ns[k]||0,Math.round(v)]); });
+  const csv=rows.map(r=>r.join(',')).join('\n'); const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='improvement.csv'; a.click(); }
+function exportImprovementPDF(){
+  const text=el('impText').innerHTML;
+  const html='<!doctype html><meta charset="utf-8"><title>Improvement Report</title><style>@media print{@page{size:A4 portrait;margin:14mm}}body{font-family:Arial,Helvetica,sans-serif;padding:12px}</style><h1>Improvement Report</h1><p>'+text+'</p>';
+  const w=window.open('','_blank'); w.document.write(html); w.document.close(); w.focus(); w.print();
+}
+
+// ===== Audit Trail =====
+function renderAudit(){ const db=readDB(); const body=el('auditBody'); if(!body) return; body.innerHTML=''; (db.audit||[]).forEach(r=>{ const tr=document.createElement('tr'); tr.innerHTML=`<td>${new Date(r.t).toLocaleString()}</td><td>${r.evt}</td><td>${r.study}</td><td>${r.part}</td><td>${r.details||''}</td>`; body.appendChild(tr); }); }
+function exportAuditCSV(){ const db=readDB(); const rows=[['Time','Event','Study','Participant','Details']]; (db.audit||[]).forEach(r=>rows.push([r.t,r.evt,r.study,r.part,r.details||''])); const csv=rows.map(r=>r.join(',')).join('\n'); const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='audit_trail.csv'; a.click(); }
+function exportAuditPDF(){ const db=readDB(); let html='<!doctype html><meta charset="utf-8"><title>Audit Trail</title><style>@media print{@page{size:A4 portrait;margin:14mm}}body{font-family:Arial,Helvetica,sans-serif;padding:12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:6px;text-align:left;font-size:12px}</style><h1>Audit Trail</h1><table><tr><th>Time</th><th>Event</th><th>Study</th><th>Participant</th><th>Details</th></tr>'; (db.audit||[]).forEach(r=>{ html+=`<tr><td>${r.t}</td><td>${r.evt}</td><td>${r.study}</td><td>${r.part}</td><td>${r.details||''}</td></tr>`; }); html+='</table>'; const w=window.open('','_blank'); w.document.write(html); w.document.close(); w.focus(); w.print(); }
+
+// ===== DB Export (Anonymized) =====
+function exportDB(){ const db=readDB(); const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json;charset=utf-8'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='hai_db.json'; a.click(); }
+function exportDBAnonym(){
+  const db=readDB();
+  const anon={studies:[],seq:db.seq||130,audit:db.audit||[],icf:db.icf? '[REDACTED ICF TEXT STORED]' : ''};
+  (db.studies||[]).forEach(s=>{
+    anon.studies.push({
+      id:s.id,
+      name:s.name,
+      protocol:s.protocol,
+      product:s.product,
+      batch:s.batch,
+      pi:'[REDACTED]',
+      client:'[REDACTED]',
+      participants:(s.participants||[]).map(p=>({code:p.code})),
+      scores:s.scores||{}
+    });
+  });
+  const blob=new Blob([JSON.stringify(anon,null,2)],{type:'application/json;charset=utf-8'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='hai_db_anonymized.json'; a.click();
+}
+function importDB(file){ const r=new FileReader(); r.onload=()=>{ try{ const data=JSON.parse(r.result); localStorage.setItem(DBKEY, JSON.stringify(data)); alert('Imported.'); render(); }catch(e){ alert('Invalid JSON'); } }; r.readAsText(file); }
+
+// ===== Charts init on load =====
+document.addEventListener('DOMContentLoaded', render);
+
+// ===== Guide overlay on camera =====
+function drawGuide(){ const v=el('video'); const g=el('guide'); const W=g.width=v.clientWidth||v.videoWidth||640; const H=g.height=v.clientHeight||v.videoHeight||360; const ctx=g.getContext('2d'); ctx.clearRect(0,0,W,H); ctx.strokeStyle='rgba(255,255,255,.65)'; ctx.setLineDash([10,6]); const cx=W/2; ctx.beginPath(); ctx.moveTo(cx,H*0.1); ctx.lineTo(cx,H*0.9); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.ellipse(W/2, H/2, W*0.28, H*0.42, 0, 0, Math.PI*2); ctx.lineWidth=2; ctx.stroke(); }
+</script>
+</body>
+</html>
